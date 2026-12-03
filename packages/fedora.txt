@@ -1,5 +1,6 @@
 # dnf package list for Fedora (Layer 3 tools)
 zsh
+git
 podman
 podman-compose
 gnupg2

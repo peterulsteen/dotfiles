@@ -2,6 +2,7 @@
 # Installed by run_once_before_10-install-package-managers.sh.tmpl
 # One package per line; lines starting with # are ignored.
 zsh
+git
 podman
 podman-compose
 gnupg

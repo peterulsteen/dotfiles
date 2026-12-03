@@ -9,8 +9,13 @@
 __ENV_SH_DONE=1
 
 # --- Homebrew (macOS or Linuxbrew). Sets HOMEBREW_PREFIX/MANPATH + brew bin. ---
+# macOS: `brew shellenv`'s output written out, since running brew costs ~40ms on
+# every login. The zsh fpath line it also prints lives in dot_zshrc.
 if [ -x /opt/homebrew/bin/brew ]; then
-  eval "$(/opt/homebrew/bin/brew shellenv)"
+  export HOMEBREW_PREFIX=/opt/homebrew HOMEBREW_CELLAR=/opt/homebrew/Cellar HOMEBREW_REPOSITORY=/opt/homebrew
+  PATH="/opt/homebrew/bin:/opt/homebrew/sbin${PATH+:$PATH}"; export PATH
+  [ -z "${MANPATH-}" ] || { export MANPATH="${MANPATH%"${MANPATH##*[!:]}"}"; export MANPATH=":${MANPATH#"${MANPATH%%[!:]*}"}"; }
+  export INFOPATH="/opt/homebrew/share/info:${INFOPATH:-}"
 elif [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
   eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 fi

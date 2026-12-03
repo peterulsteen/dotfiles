@@ -67,6 +67,10 @@
     # own repo-local core.hooksPath (Husky v9, lefthook) override this and are
     # unaffected. See dot_config/git/hooks/executable_pre-commit.
     hooksPath = ~/.config/git/hooks
+    # Cache untracked-file scans in the index: `git status` (and the starship
+    # prompt) in a 20k-file repo drops from ~260ms to ~80ms. No daemon, unlike
+    # core.fsmonitor, which measured no faster on top of this.
+    untrackedCache = true
 
 # gh is a Layer 2 (mise) tool on every OS, so the shim path is the same
 # everywhere -- no per-OS branch needed (same reasoning as the Ghostty zellij

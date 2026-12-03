@@ -4,6 +4,9 @@
 # .zprofile already sourced env.sh for login shells; the source-once guard makes
 # this a no-op there, and covers non-login interactive shells.
 [[ -f ~/.config/shell/env.sh ]] && source ~/.config/shell/env.sh
+# Homebrew's zsh completions: the fpath half of `brew shellenv`, which env.sh
+# replaces with static exports (POSIX sh has no fpath).
+[[ -d /opt/homebrew/share/zsh/site-functions ]] && fpath=(/opt/homebrew/share/zsh/site-functions $fpath)
 # Machine-local extras (work exports, Keychain lookups, one-off aliases) that
 # don't belong in a public repo. Sourced before sheldon's compinit and before
 # `mise activate`, so fpath/PATH edits there still work and still lose to mise.
@@ -15,15 +18,37 @@ setopt EXTENDED_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS SH
 HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
 HISTSIZE=100000
 SAVEHIST=100000
-mkdir -p "${HISTFILE:h}" "${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+_zcache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+# fast-syntax-highlighting runs `mkdir -p` on every start unless this already exists.
+FAST_WORK_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/fsh"
+# Test first: `mkdir` is a process, worth paying only on a fresh machine.
+[[ -d ${HISTFILE:h} && -d $_zcache && -d $FAST_WORK_DIR ]] || mkdir -p "${HISTFILE:h}" "$_zcache" "$FAST_WORK_DIR"
+
+# Keep $_zcache/<name>.zsh holding the output of <cmd...>, re-running <cmd> only
+# when <dep> changes: a new path (a mise upgrade resolves to a new version dir)
+# or a newer mtime. Every tool init below would otherwise cost a process (or
+# two, through a mise shim) on every new shell. Fails when there's nothing to
+# source (tool not installed). Callers source the file at top level, as the
+# tools' `eval "$(... init zsh)"` docs assume; inside a function, any plain
+# `typeset` in those scripts would turn local.
+_zcache_init() {  # <name> <dep> <cmd...>
+  local f=$_zcache/$1.zsh dep=$2 first; shift 2
+  [[ -n $dep && -e $dep ]] || return 1
+  [[ -r $f ]] && read -r first < $f
+  [[ $first == "# $dep" && ! $dep -nt $f ]] && return 0
+  # Write, then rename, so shells started together (a zellij restore) never
+  # source a half-written file.
+  { print -r -- "# $dep"; "$@" } >| $f.$$ && mv -f $f.$$ $f || { rm -f $f.$$; return 1 }
+}
 
 # --- 3. Plugins via sheldon ----------------------------------------------------
 # autosuggestions + abbreviations + completions + fast-syntax-highlighting, in
 # the correct load order (compinit is sequenced inside plugins.toml). Guarded on
-# the binary so lean servers without sheldon just skip the whole block.
-if command -v sheldon >/dev/null 2>&1; then
-  eval "$(sheldon source)"
-fi
+# the binary so lean servers without sheldon just skip the whole block. Its
+# output only changes when plugins.toml does, so it is cached.
+(( $+commands[sheldon] )) &&
+  _zcache_init sheldon "${XDG_CONFIG_HOME:-$HOME/.config}/sheldon/plugins.toml" sheldon source &&
+  source $_zcache/sheldon.zsh
 
 # Accept an autosuggestion with the right arrow / End (default via ZLE); tune
 # the suggestion strategy to history + completion.
@@ -84,21 +109,25 @@ if [[ -n ${OMARCHY_PATH:-} ]]; then
   command -v fzf >/dev/null 2>&1 && source <(fzf --zsh)
 fi
 
-# --- 5. Standalone tools (starship/zoxide/direnv/carapace/kubectl/mise/atuin) --
-command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
-command -v zoxide   >/dev/null 2>&1 && eval "$(zoxide init zsh)"
-command -v direnv   >/dev/null 2>&1 && eval "$(direnv hook zsh)"
+# --- 5. Standalone tools (mise/starship/zoxide/direnv/carapace/kubectl/atuin) --
+# mise first: the tools below are mise-installed, and before `mise activate` each
+# would run through a mise shim (~60ms apiece). Its output embeds the current
+# PATH, so it can't be cached.
+(( $+commands[mise] )) && eval "$(mise activate zsh)"
+_zcache_init starship "${commands[starship]:A}" starship init zsh && source $_zcache/starship.zsh
+_zcache_init zoxide   "${commands[zoxide]:A}"   zoxide init zsh   && source $_zcache/zoxide.zsh
+_zcache_init direnv   "${commands[direnv]:A}"   direnv hook zsh   && source $_zcache/direnv.zsh
 # Runs after compinit (sequenced inside plugins.toml, sec. 3) since it registers
 # compdef bindings per-command. Bridges gh/kubectl/docker/etc. with no per-tool
 # completion file to generate or refresh -- see dot_config/mise/config.local.toml.tmpl.
-# Before `mise activate`: its init prepends carapace's bin dir to PATH, which
-# would otherwise shadow mise's tools (and trip `mise doctor`).
-command -v carapace >/dev/null 2>&1 && eval "$(carapace _carapace zsh)"
+# Its init prepends carapace's bin dir to PATH, which after `mise activate` would
+# shadow mise's tools (and trip `mise doctor`), so that line is commented out.
+_carapace_init() { carapace _carapace zsh | sed 's/^export PATH=/# &/' }
+_zcache_init carapace "${commands[carapace]:A}" _carapace_init && source $_zcache/carapace.zsh
 # kubectl's own completion; its compdef replaces carapace's kubectl bridge above.
-command -v kubectl  >/dev/null 2>&1 && source <(kubectl completion zsh)
-command -v mise     >/dev/null 2>&1 && eval "$(mise activate zsh)"
+_zcache_init kubectl "${commands[kubectl]:A}" kubectl completion zsh && source $_zcache/kubectl.zsh
 # atuin owns Ctrl-R + up-arrow history; load last so it wins the keybindings.
-command -v atuin    >/dev/null 2>&1 && eval "$(atuin init zsh)"
+_zcache_init atuin "${commands[atuin]:A}" atuin init zsh && source $_zcache/atuin.zsh
 
 # clbudget (closedloop-ai/scratch peteru/clbudget): keep the pnpm build/test-budget shim first in PATH. Must stay
 # after mise activate and at the tail of this file; install.sh rewrites exactly this marked block, so keep it byte-identical.
