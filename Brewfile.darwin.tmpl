@@ -18,7 +18,12 @@ brew "git"
 # Docker Desktop is the Mac container engine (standardized on it after dropping
 # Dory, whose shared VM never got a working docker CLI context). It ships a real
 # `docker`, so the guarded docker->podman alias in dot_zshrc stays out of the way.
-cask "docker-desktop"
+# Installed here only when it's missing: it updates itself (the cask is
+# auto_updates, so `brew upgrade` skips it anyway), and adopting an install made
+# outside brew needs sudo for its /usr/local/bin links, which fails `brew bundle`
+# under a non-interactive `chezmoi apply`. Never run `brew bundle cleanup` with
+# this file: it would flag a brew-installed copy as unlisted.
+cask "docker-desktop" unless File.exist?("/Applications/Docker.app")
 # Podman stays installed as a fallback/for parity with the Linux machines, but
 # its VM is NOT auto-initialized here (see README) -- `podman machine init &&
 # podman machine start` if you actually want to use it instead of Docker Desktop.
