@@ -10,6 +10,9 @@
 # zsh is the login + interactive shell; macOS ships /bin/zsh built-in, so only
 # the plugin manager is installed here.
 brew "sheldon"    # zsh plugin manager (workstation interactive stack)
+# /usr/bin/git is Apple's xcrun wrapper, which adds ~20ms to every git call
+# (2-3 per starship prompt in a repo). Homebrew's bin dir comes first on PATH.
+brew "git"
 
 # --- Container engine ---
 # Docker Desktop is the Mac container engine (standardized on it after dropping

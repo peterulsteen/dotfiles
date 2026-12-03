@@ -59,6 +59,7 @@ My one hard rule: **a tool gets exactly one layer.** No `claude` in both `~/.loc
 
 - **Autosuggestions + syntax highlighting + fish-style abbreviations** via [sheldon](https://sheldon.cli.rs) (`dot_config/sheldon/plugins.toml`): `zsh-autosuggestions`, `fast-syntax-highlighting`, `zsh-completions`, and [`zsh-abbr`](https://github.com/olets/zsh-abbr). sheldon git-clones each plugin, so the set is byte-identical on every OS regardless of what brew/apt/pacman ship. The standalone niceties (starship, atuin, zoxide, direnv) are Layer-2 binaries, not plugins.
 - **One environment file** — `dot_config/shell/env.sh` holds all env + PATH in strict POSIX and is sourced by both zsh (`dot_zprofile`) and bash (`dot_profile`/`dot_bashrc`), so the two never drift. It runs before `mise activate`, so mise's tool paths stay first (what `mise doctor` checks); machine-specific bits that don't belong in a public repo go in an unmanaged, `.chezmoiignore`d `~/.zshrc.local`, sourced at the same point.
+- **Fast new tabs** — every `eval "$(tool init zsh)"` costs a process on every shell, so `dot_zshrc` caches those scripts (and sheldon's output) in `~/.cache/zsh`, regenerating each one only when the tool's binary changes. `mise activate` runs first so the tools resolve to their real binaries rather than mise shims. Starship uses the git CLI for `git_status`, and git keeps an untracked cache, so prompts stay quick in large repos.
 - **Workstations vs. servers**: workstations get the full plugin stack; lean servers/VMs (chosen at `chezmoi init` via `isWorkstation`) get plain bash with just the shared env and a few aliases — no plugin manager to install on a box I SSH into once a month.
 - **Machine-conditional bits are runtime-guarded, not templated** — the `docker`→`podman` shim and Pop!_OS GPU aliases key off `command -v`, so one config file stays correct on every machine without chezmoi `.tmpl` branches.
 
@@ -119,6 +120,7 @@ I moved to [Zellij](https://zellij.dev) (Layer 2 / mise) after one too many rebo
 │   └── fedora.txt                             dnf package list
 ├── dot_zprofile / dot_zshrc                   zsh login env + interactive config
 ├── dot_zshenv.tmpl                            PATH for non-interactive ssh commands (mosh-server)
+├── empty_dot_hushlogin                        macOS: skips login(1)'s "Last login" lookup on every new tab
 ├── dot_bashrc.tmpl / dot_profile              bash config for lean servers/VMs (Omarchy: layered on Omarchy's bash)
 ├── dot_local/bin/                             → ~/.local/bin/ (on PATH)
 │   ├── zellij-layout-backup                   rotating off-cache backup of Zellij session layouts
@@ -139,7 +141,7 @@ I moved to [Zellij](https://zellij.dev) (Layer 2 / mise) after one too many rebo
 │   │   └── ignore                             global gitignore
 │   ├── mise/config.local.toml.tmpl            mise tools manifest (→ ~/.config/mise/config.local.toml)
 │   ├── nvim/                                  Neovim (LazyVim)
-│   ├── starship/starship.toml                 prompt config
+│   ├── starship.toml                          prompt config (not deployed on Omarchy, which ships its own)
 │   ├── systemd/user/moshi-hooks-refresh.*     Linux: re-run `moshi install` after moshi-hook updates
 │   └── zellij/                                multiplexer (config.kdl + layouts/)
 ├── run_onchange_before_10-install-package-managers.sh.tmpl   (re-runs when Brewfile/packages/*.txt change)

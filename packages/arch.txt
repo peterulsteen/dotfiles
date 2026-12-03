@@ -2,6 +2,7 @@
 # Entries already satisfied by an installed package that *provides* them (e.g.
 # Omarchy's ttf-jetbrains-mono-nerd-basic) are skipped -- see step 10.
 zsh
+git
 # zsh plugin manager. In Arch's extra repo, so no cargo build (Pop/Fedora still
 # build it with cargo in step 20).
 sheldon

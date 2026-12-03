@@ -1,0 +1,7 @@
+# starship prompt -- overrides only; everything else is starship's default.
+
+[git_status]
+# Use the git CLI instead of starship's built-in gitoxide, which ignores git's
+# untracked cache (core.untrackedCache in dot_config/git/config.tmpl). Same
+# output, about half the time in large repos (~370ms -> ~165ms at 24k files).
+use_git_executable = true

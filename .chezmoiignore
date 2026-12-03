@@ -45,6 +45,10 @@ LICENSE
 {{- if ne .chezmoi.os "darwin" }}
 Brewfile.darwin
 Library
+# Ghostty on macOS starts the shell through login(1); this skips its "Last
+# login" lookup (~30ms per tab). Linux terminals don't use login, and on servers
+# it would also hide the MOTD.
+.hushlogin
 {{- end }}
 
 # --- Linux-only files: ignore on darwin ---
@@ -70,4 +74,6 @@ packages
 {{- if $omarchy }}
 .config/nvim/lazy-lock.json
 .config/nvim/lazyvim.json
+# Omarchy ships its own starship.toml (its prompt style); keep it.
+.config/starship.toml
 {{- end }}
