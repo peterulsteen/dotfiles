@@ -17,10 +17,19 @@ github = "zsh-users/zsh-completions"
 apply = ["fpath"]
 
 # Run compinit at the correct point in the load order: after fpath is populated,
-# before the ZLE plugins below. -C skips the slow per-file security audit; -d
-# points the dump at an XDG cache path (.zshrc pre-creates the dir).
+# before the ZLE plugins below. -d points the dump at an XDG cache path (.zshrc
+# pre-creates the dir). -C loads an existing dump as-is (skipping the fpath scan
+# and the security audit), which is fast but never notices completions installed
+# later, so the dump is deleted and rebuilt once it is a day old.
 [plugins.compinit]
-inline = 'autoload -Uz compinit && compinit -C -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"'
+inline = '''
+autoload -Uz compinit
+_zcd="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
+_zcd_old=($_zcd(N.mh+24))
+(( $#_zcd_old )) && rm -f $_zcd
+compinit -C -d $_zcd
+unset _zcd _zcd_old
+'''
 
 # fish-style inline autosuggestions from history.
 [plugins.zsh-autosuggestions]
